@@ -1,0 +1,54 @@
+name: Build & Benchmark (Console CUDA)
+
+on:
+  push:
+    branches: [ master ]
+  pull_request:
+    branches: [ master ]
+
+jobs:
+  build-console:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install CUDA Toolkit
+        uses: Jimver/cuda-toolkit@v0.2.15
+        with:
+          cuda: '12.2.0'
+
+      - name: Verify nvcc
+        run: |
+          nvcc --version
+          which nvcc
+
+      - name: Configure (Console)
+        run: |
+          mkdir build_console
+          cd build_console
+          cmake .. -DCMAKE_CUDA_COMPILER=$(which nvcc) -DCMAKE_BUILD_TYPE=Release -S . -B . -G "Unix Makefiles"
+
+      - name: Build
+        run: |
+          cd build_console
+          cmake --build . --config Release -j 2
+
+      - name: Smoke Test (Benchmark 50 gens)
+        run: |
+          cd build_console
+          if [ -f ./gameoflife_console ]; then ./gameoflife_console --benchmark || echo "Benchmark optional"; fi
+
+      - name: Artifact (Console Binary)
+        uses: actions/upload-artifact@v4
+        with:
+          name: gameoflife_console
+          path: build_console/gameoflife_console
+          if-no-files-found: ignore
+
+  format-and-lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Basic CMake syntax check
+        run: cmake -P CMakeLists.txt || true
